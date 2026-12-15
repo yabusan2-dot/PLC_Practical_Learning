@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>例題 2: 海外製PNPセンサ混在ラインの入出力設計 | PLC教材</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>PLC 実践例題演習（配線・接点の設計シミュレーター）</h1>
+    <div class="sub">【例題 2】既存のNPN（シンク）設備に海外製PNP安全ライトカーテンを増設する設計演習</div>
+  </div>
+  <div class="step-nav">
+    <a href="../index.html" class="step-badge">← トップへ</a>
+    <a href="../step2/index.html" class="step-badge">Step 2 復習</a>
+    <span class="step-badge active">例題 2: PNP混在設計</span>
+  </div>
+</header>
+
+<div class="main-grid">
+  <!-- 左ペイン：ハードウェア配線設計 (SVG) -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>1. 物理層：既存NPNラインへのPNP機器接続（配線方法をクリックで選択）</span>
+      <span id="hwStatusBadge" class="status-badge badge-warn">配線①を選択してください</span>
+    </div>
+
+    <div class="controls-bar">
+      <button id="btnLightBeam" class="toggle-btn active">ライトカーテン状態：受光中（安全・出力ON）</button>
+      <button id="btnStartRun" class="push-btn">起動PB (X1) 押す</button>
+    </div>
+
+    <!-- 配線選択 SVG -->
+    <svg id="ex2HwSvg" viewBox="0 0 470 285">
+      <!-- DC24V電源 -->
+      <rect x="12" y="16" width="70" height="252" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="19" y="38" class="svg-text" font-weight="bold">DC24V</text>
+      <circle cx="68" cy="65" r="5" fill="#ef4444"/>
+      <text x="34" y="69" class="svg-text" fill="#fca5a5">+24V</text>
+      <circle cx="68" cy="240" r="5" fill="#3b82f6"/>
+      <text x="44" y="244" class="svg-text" fill="#93c5fd">0V</text>
+
+      <!-- 海外製 PNP ライトカーテン -->
+      <rect x="105" y="95" width="95" height="115" rx="4" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+      <text x="114" y="113" class="svg-text" fill="#fbbf24" font-weight="bold">海外製機器</text>
+      <text x="114" y="128" class="svg-label" fill="#fbbf24">PNP出力センサ</text>
+      <text x="114" y="144" class="svg-label">(安全ﾗｲﾄｶｰﾃﾝ)</text>
+      <text x="114" y="165" class="svg-label" fill="#fca5a5">出力: +24V吐出し</text>
+      <text id="sensorOutText" x="114" y="195" class="svg-text" fill="#4ade80">黒線 = +24V</text>
+
+      <!-- 電源 -> PNPセンサ -->
+      <path class="wire v24" d="M 68 65 L 130 65 L 130 95"/>
+      <path class="wire v0" d="M 68 240 L 130 240 L 130 210"/>
+
+      <!-- 既存PLC入力ユニット (NPN/シンク固定: S/S = +24V) -->
+      <rect x="315" y="16" width="142" height="252" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="326" y="38" class="svg-text" fill="#38bdf8" font-weight="bold">既存PLC (NPN固定)</text>
+      <circle cx="330" cy="65" r="5" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <text x="342" y="69" class="svg-text" font-weight="bold">S/S (+24V固定)</text>
+      <!-- S/S = +24V 固定配線 -->
+      <path class="wire v24" d="M 68 65 L 325 65"/>
+
+      <circle cx="330" cy="155" r="5" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <text x="342" y="159" class="svg-text" font-weight="bold">X0 入力端子</text>
+      <text x="342" y="175" class="svg-label">(0Vに落とすとON)</text>
+
+      <!-- 内部フォトカプラLED -->
+      <circle id="plcLedX0" cx="385" cy="110" r="10" fill="#334155"/>
+      <text x="402" y="114" class="svg-text">X0=<tspan id="memX0Val" font-weight="bold">0</tspan></text>
+
+      <!-- 【設計スロット①】PNP出力とPLC X0の接続方法 (クリック切替) -->
+      <g id="wireDesignSlot" class="slot-clickable">
+        <rect x="212" y="105" width="92" height="95" rx="5" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-dasharray="4 2"/>
+        <text x="218" y="121" class="svg-label" fill="#fbbf24" font-weight="bold">① 配線方法選択</text>
+        <text x="218" y="135" class="svg-label" fill="#cbd5e1">(クリックで変更)</text>
+        <g id="wireSlotGraphics"></g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- 右ペイン：論理層（ラダー接点選択） -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>2. 論理層：安全ライトカーテン連動ラダー（②・③の接点を選択）</span>
+      <button id="btnEx2Answer" style="font-size:0.75rem;">模範解答をセット</button>
+    </div>
+
+    <div class="controls-bar">
+      <span style="color:#fbbf24;">★ 遮光（人が侵入）した瞬間に <strong>Y0（機械運転）</strong> が即座に停止する回路を組んでください</span>
+    </div>
+
+    <!-- ラダー図 SVG -->
+    <svg id="ex2LadderSvg" viewBox="0 0 460 185">
+      <line x1="22" y1="10" x2="22" y2="175" stroke="#94a3b8" stroke-width="4"/>
+      <line x1="438" y1="10" x2="438" y2="175" stroke="#94a3b8" stroke-width="4"/>
+
+      <!-- 1段目：安全確認リレー M0 ([急所②: X0] -> M0) -->
+      <line id="r1_L1" class="ladder-line on" x1="22" y1="40" x2="75" y2="40"/>
+      <g id="slot2Group" class="slot-clickable">
+        <rect x="75" y="16" width="62" height="36" rx="4" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-dasharray="3 2"/>
+        <text x="79" y="27" class="svg-label" fill="#fbbf24">②X0(ｾﾝｻ)</text>
+        <g id="slot2Symbol"></g>
+      </g>
+      <line id="r1_L2" class="ladder-line" x1="137" y1="40" x2="355" y2="40"/>
+      <text x="335" y="25" class="svg-label">M0 (安全正常)</text>
+      <path d="M 360 32 Q 352 40 360 48" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <path d="M 382 32 Q 390 40 382 48" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <circle id="glowM0" cx="371" cy="40" r="8" fill="#22c55e" style="opacity:0"/>
+      <line id="r1_L3" class="ladder-line" x1="386" y1="40" x2="438" y2="40"/>
+
+      <!-- 2段目：運転自己保持 ([急所③: M0] + [X1(起動) // Y0(保持)] -> Y0) -->
+      <line id="r2_L1" class="ladder-line on" x1="22" y1="105" x2="65" y2="105"/>
+      <g id="slot3Group" class="slot-clickable">
+        <rect x="65" y="81" width="62" height="36" rx="4" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-dasharray="3 2"/>
+        <text x="69" y="92" class="svg-label" fill="#fbbf24">③M0(安全)</text>
+        <g id="slot3Symbol"></g>
+      </g>
+      <line id="r2_L2" class="ladder-line" x1="127" y1="105" x2="155" y2="105"/>
+
+      <!-- 起動PB X1 -->
+      <line id="r2_X1_in" class="ladder-line" x1="155" y1="105" x2="185" y2="105"/>
+      <text x="180" y="91" class="svg-label">X1(起動)</text>
+      <line x1="185" y1="97" x2="185" y2="113" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="198" y1="97" x2="198" y2="113" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r2_X1_bar" class="ladder-line" x1="185" y1="105" x2="198" y2="105" style="opacity:0"/>
+      <line id="r2_X1_out" class="ladder-line" x1="198" y1="105" x2="235" y2="105"/>
+
+      <!-- 自己保持 Y0 -->
+      <path id="r2_Y0_in" class="ladder-line" d="M 155 105 L 155 148 L 185 148"/>
+      <text x="180" y="137" class="svg-label">Y0(保持)</text>
+      <line x1="185" y1="141" x2="185" y2="155" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="198" y1="141" x2="198" y2="155" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r2_Y0_bar" class="ladder-line" x1="185" y1="148" x2="198" y2="148" style="opacity:0"/>
+      <path id="r2_Y0_out" class="ladder-line" d="M 198 148 L 235 148 L 235 105"/>
+
+      <!-- コイル Y0 -->
+      <line id="r2_L3" class="ladder-line" x1="235" y1="105" x2="355" y2="105"/>
+      <text x="335" y="91" class="svg-label">Y0 (機械運転)</text>
+      <path d="M 360 97 Q 352 105 360 113" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <path d="M 382 97 Q 390 105 382 113" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <circle id="glowY0" cx="371" cy="105" r="8" fill="#22c55e" style="opacity:0"/>
+      <line id="r2_L4" class="ladder-line" x1="386" y1="105" x2="438" y2="105"/>
+    </svg>
+
+    <div id="ex2FeedbackBox" class="feedback-box">
+      <strong>【設計のヒント】</strong><br>
+      既存のPLCは <code>S/S = +24V</code>（シンク入力）に固定されているため、<code>X0</code> 端子を <code>0V</code> に落とさないと入力がONしません。一方、海外製PNPセンサは受光（安全）時に <code>+24V</code> を出力します。<br>
+      左の <strong>①配線方法</strong> をクリックして「直結」と「中継リレー変換」の違いを試し、右の接点 <strong>②・③</strong> を設定して動作を検証してください。
+    </div>
+  </div>
+</div>
+
+<!-- 下部追加パネル：中継リレー（CR）による極性変換と絶縁の図解 -->
+<div class="panel" style="margin-top: 4px;">
+  <div class="panel-title">
+    <span>3. 【現場の定番テクニック】なぜ中継リレー（CR）を挟むと極性変換できるのか？</span>
+    <span style="font-size: 0.78rem; color: var(--text-muted);">一次側（センサ）と二次側（PLC）の電気的分離</span>
+  </div>
+
+  <div class="main-grid" style="align-items: center;">
+    <!-- 左：極性変換の拡大図解 (SVG) -->
+    <svg viewBox="0 0 470 165">
+      <!-- 一次側：PNPセンサ回路 -->
+      <rect x="12" y="15" width="175" height="135" rx="5" fill="#161e2e" stroke="#f59e0b" stroke-dasharray="3 2"/>
+      <text x="22" y="34" class="svg-label" fill="#fbbf24" font-weight="bold">① 一次側（海外製PNP回路）</text>
+      <text x="22" y="55" class="svg-label" fill="#fca5a5">+24V (PNP黒線出力)</text>
+      <path d="M 35 65 L 115 65 L 115 80" stroke="#ef4444" stroke-width="2.5" fill="none"/>
+
+      <!-- リレーコイル -->
+      <rect x="98" y="80" width="34" height="32" rx="3" fill="#0f172a" stroke="#22c55e" stroke-width="2"/>
+      <text x="105" y="100" class="svg-text" fill="#4ade80">CR</text>
+      <path d="M 115 112 L 115 130 L 35 130" stroke="#3b82f6" stroke-width="2.5" fill="none"/>
+      <text x="22" y="143" class="svg-label" fill="#93c5fd">0V (共通電源マイナス)</text>
+
+      <!-- 二次側：既存PLCシンク入力回路 -->
+      <rect x="255" y="15" width="212" height="135" rx="5" fill="#161e2e" stroke="#38bdf8" stroke-dasharray="3 2"/>
+      <text x="265" y="34" class="svg-label" fill="#38bdf8" font-weight="bold">② 二次側（既存PLC シンク入力）</text>
+      <text x="265" y="55" class="svg-label" fill="#fca5a5">S/S (+24V) → フォトカプラ → X0</text>
+      <path d="M 395 65 L 280 65 L 280 82" stroke="#ef4444" stroke-width="2.5" fill="none"/>
+
+      <!-- 機械的リンク（絶縁境界） -->
+      <line x1="132" y1="96" x2="280" y2="96" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="192" y="88" class="svg-label" fill="#4ade80">磁力で連動</text>
+      <text x="192" y="110" class="svg-label" fill="#94a3b8">(電気は絶縁)</text>
+
+      <!-- CRのa接点（無電圧スイッチ） -->
+      <circle cx="280" cy="84" r="3" fill="#cbd5e1"/>
+      <circle cx="280" cy="112" r="3" fill="#cbd5e1"/>
+      <line x1="280" y1="84" x2="280" y2="112" stroke="#22c55e" stroke-width="3"/>
+      <text x="292" y="101" class="svg-label" fill="#cbd5e1">CRのa接点(無電圧)</text>
+
+      <path d="M 280 114 L 280 130 L 395 130" stroke="#3b82f6" stroke-width="2.5" fill="none"/>
+      <text x="340" y="143" class="svg-label" fill="#93c5fd">0Vへ吸い込み</text>
+    </svg>
+
+    <!-- 右：解説テキスト -->
+    <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.82rem; line-height: 1.55; color: #cbd5e1;">
+      <div style="background: #141820; border-left: 3px solid #f59e0b; padding: 8px 10px; border-radius: 0 4px 4px 0;">
+        <strong style="color: #fbbf24;">1. リレーの「出力接点」には極性がない（無電圧接点）</strong><br>
+        PNPセンサから出た <code>+24V</code> でリレーのコイル（一次側）を励磁すると、磁力で二次側の「a接点」が閉じます。この接点は単なる機械スイッチなので、<code>X0</code> 端子と <code>0V</code> を短絡させるシンク入力のスイッチとしてそのまま使えます。
+
+        <a href="../step0/index.html" class="next-link-btn">Step 0（3.「リレーの基本原理」）参照 →</a>
+
+      </div>
+      <div style="background: #141820; border-left: 3px solid #38bdf8; padding: 8px 10px; border-radius: 0 4px 4px 0;">
+        <strong style="color: #38bdf8;">2. 実務でのメリット（ノイズ分離と保守性）</strong><br>
+        PLCユニット自体をソース仕様に買い替えたり、コモン（S/S）配線を改造したりせずに済むため、既存設備へ海外製機器や安全ライトカーテンを後付けする際の<strong>最も安全で確実な定番手法</strong>です。（※ただしリレーコイルにダイオードが内蔵されている場合は <code>+ / -</code> の極性に注意してください！）
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script src="app.js"></script>
+</body>
+</html>

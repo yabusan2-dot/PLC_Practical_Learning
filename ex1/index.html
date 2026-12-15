@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>例題 1: 車の始動〜発進に学ぶ安全優先とロック解除順序 | PLC教材</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>PLC 実践例題演習（急所接点の選択シミュレーター）</h1>
+    <div class="sub">【例題 1】車の始動〜発進シーケンスに学ぶ「無通電＝安全ロック」とインターロックの鉄則</div>
+  </div>
+  <div class="step-nav">
+    <a href="../index.html" class="step-badge">← トップへ</a>
+    <a href="../step1/index.html" class="step-badge">Step 1 復習</a>
+    <span class="step-badge active">例題 1: 安全シーケンス</span>
+  </div>
+</header>
+
+<div class="main-grid">
+  <!-- 左ペイン：車（＆産業機械）の物理機構と操作パネル -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>1. 物理機構と操作パネル（キーボード同時操作対応）</span>
+      <span id="safetyAlertBadge" class="status-badge badge-ok">機構状態：安全ロック中（無通電）</span>
+    </div>
+
+    <div class="controls-bar">
+      <button id="btnToggleX0" class="toggle-btn active">X0: 電源/安全(NC) [Eキー]</button>
+      <button id="btnHoldX1" class="push-btn">X1: ブレーキ踏込 (長押し) [Bキー]</button>
+    </div>
+
+    <div class="controls-bar">
+      <button id="btnHoldX2" class="push-btn">X2: スタートPB (押す) [Sキー]</button>
+      <button id="btnToggleX3" class="toggle-btn">X3: シフト「D」指令 [OFF] [Dキー]</button>
+    </div>
+
+    <!-- 機構状態図 SVG -->
+    <svg id="mechSvg" viewBox="0 0 460 265">
+      <!-- 1. 制御システム状態 (Y0) -->
+      <rect x="18" y="18" width="424" height="58" rx="5" fill="#0f1319" stroke="#475569"/>
+      <text x="32" y="40" class="svg-text" font-weight="bold">① システム起動状態 (出力 Y0 / READY)</text>
+      <text id="mechY0Desc" x="32" y="61" class="svg-label">無通電・停止中（DレンジOFF＋ブレーキ踏込＋スタート押下で起動）</text>
+      <circle id="lampY0" cx="410" cy="47" r="12" fill="#334155"/>
+
+      <!-- 2. 物理ロック・駐車ブレーキ機構 (Y1) -->
+      <rect id="boxLockMech" x="18" y="92" width="424" height="72" rx="5" fill="#0f1319" stroke="#ef4444" stroke-width="1.5"/>
+      <text x="32" y="114" class="svg-text" font-weight="bold">② 機械ロック・駐車ブレーキ機構 (出力 Y1：通電で解除保持)</text>
+      <text id="mechY1Desc" x="32" y="134" class="svg-label" fill="#fca5a5">【無励磁作動】現在ロック拘束中（安全側）</text>
+      <text x="32" y="152" class="svg-label">※工場設備の「懸架治具ロックピン」「サーボ機械ブレーキ」も同じ</text>
+      <!-- ロックピン視覚表現 -->
+      <rect x="365" y="106" width="60" height="44" rx="4" fill="#1e293b" stroke="#64748b"/>
+      <rect id="lockPinBar" x="387" y="102" width="16" height="36" rx="2" fill="#ef4444"/>
+      <text id="lockPinText" x="373" y="145" class="svg-label" fill="#fca5a5">LOCK</text>
+
+      <!-- 3. 駆動モータ出力 (Y2) -->
+      <rect id="boxDriveMech" x="18" y="180" width="424" height="68" rx="5" fill="#0f1319" stroke="#475569"/>
+      <text x="32" y="202" class="svg-text" font-weight="bold">③ 駆動モータ出力・発進 (出力 Y2)</text>
+      <text id="mechY2Desc" x="32" y="222" class="svg-label">駆動停止中</text>
+      <text x="32" y="238" class="svg-label">※ロック拘束中(Y1=OFF)にY2がONすると過負荷・機構破損！</text>
+      <circle id="lampY2" cx="410" cy="214" r="14" fill="#334155"/>
+    </svg>
+  </div>
+
+  <!-- 右ペイン：急所接点 選択式ラダー (SVG) -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>2. 概略ラダー演習（①〜④の接点をクリックして設計せよ！）</span>
+      <button id="btnAutoAnswer" style="font-size:0.75rem;">模範解答をセット</button>
+    </div>
+
+    <div class="controls-bar" style="justify-content:space-between;">
+      <span style="color:#fbbf24;">★ 点線枠（①〜④）をクリックで <strong>[未接続] → [a接点] → [b接点]</strong> 切替（b接点も必要！）</span>
+    </div>
+
+    <!-- 3段ラダー図 SVG -->
+    <svg id="exLadderSvg" viewBox="0 0 460 280">
+      <!-- 左右母線 -->
+      <line x1="20" y1="8" x2="20" y2="272" stroke="#94a3b8" stroke-width="4"/>
+      <line x1="440" y1="8" x2="440" y2="272" stroke="#94a3b8" stroke-width="4"/>
+
+      <!-- ===== 1段目：システム起動自己保持 ===== -->
+      <line id="r1_L1" class="ladder-line on" x1="20" y1="34" x2="45" y2="34"/>
+      <text x="41" y="21" class="svg-label">X0(電源)</text>
+      <line x1="45" y1="27" x2="45" y2="41" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="58" y1="27" x2="58" y2="41" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r1_X0_bar" class="ladder-line" x1="45" y1="34" x2="58" y2="34" style="opacity:0"/>
+      <line id="r1_L2" class="ladder-line" x1="58" y1="34" x2="78" y2="34"/>
+
+      <!-- スタートPB X2 -->
+      <text x="82" y="21" class="svg-label">X2(開始)</text>
+      <line x1="86" y1="27" x2="86" y2="41" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="99" y1="27" x2="99" y2="41" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r1_X2_bar" class="ladder-line" x1="86" y1="34" x2="99" y2="34" style="opacity:0"/>
+      <line id="r1_L3" class="ladder-line" x1="99" y1="34" x2="118" y2="34"/>
+
+      <!-- 【急所スロット①】ブレーキ踏込条件 X1 (正解: A) -->
+      <g id="slot1Group" class="slot-clickable">
+        <rect x="118" y="11" width="54" height="35" rx="4" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-dasharray="3 2"/>
+        <text x="121" y="21" class="svg-label" fill="#fbbf24">①X1(ﾌﾞﾚｰｷ)</text>
+        <g id="slot1Symbol"></g>
+      </g>
+      <line id="r1_L4" class="ladder-line" x1="172" y1="34" x2="188" y2="34"/>
+
+      <!-- 【急所スロット②】Dレンジ始動禁止インターロック X3 (正解: B) -->
+      <g id="slot2Group" class="slot-clickable">
+        <rect x="188" y="11" width="56" height="35" rx="4" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-dasharray="3 2"/>
+        <text x="191" y="21" class="svg-label" fill="#fbbf24">②X3(Dﾚﾝｼﾞ)</text>
+        <g id="slot2Symbol"></g>
+      </g>
+      <line id="r1_L5" class="ladder-line" x1="244" y1="34" x2="262" y2="34"/>
+
+      <!-- 自己保持ブランチ Y0 -->
+      <path id="r1_Y0_in" class="ladder-line" d="M 78 34 L 78 68 L 145 68"/>
+      <text x="140" y="58" class="svg-label">Y0(保持)</text>
+      <line x1="145" y1="61" x2="145" y2="75" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="158" y1="61" x2="158" y2="75" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r1_Y0_bar" class="ladder-line" x1="145" y1="68" x2="158" y2="68" style="opacity:0"/>
+      <path id="r1_Y0_out" class="ladder-line" d="M 158 68 L 262 68 L 262 34"/>
+
+      <!-- コイル Y0 -->
+      <line id="r1_L6" class="ladder-line" x1="262" y1="34" x2="355" y2="34"/>
+      <text x="342" y="21" class="svg-label">Y0 (READY)</text>
+      <path d="M 360 27 Q 352 34 360 41" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <path d="M 382 27 Q 390 34 382 41" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <circle id="lad_Y0_glow" cx="371" cy="34" r="9" fill="#22c55e" style="opacity:0"/>
+      <line id="r1_L7" class="ladder-line" x1="386" y1="34" x2="440" y2="34"/>
+
+      <!-- ===== 2段目：ロック解除制御 (急所③:Y0 + [X1(ﾌﾞﾚｰｷ) // Y1(解除保持)] -> Y1) ===== -->
+      <line id="r2_L1" class="ladder-line on" x1="20" y1="115" x2="55" y2="115"/>
+
+      <!-- 【急所スロット③】システム起動条件 Y0 (正解: A) -->
+      <g id="slot3Group" class="slot-clickable">
+        <rect x="55" y="92" width="56" height="35" rx="4" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-dasharray="3 2"/>
+        <text x="58" y="102" class="svg-label" fill="#fbbf24">③Y0(起動)</text>
+        <g id="slot3Symbol"></g>
+      </g>
+      <line id="r2_L2" class="ladder-line" x1="111" y1="115" x2="135" y2="115"/>
+
+      <!-- 上段ブランチ X1 (ブレーキ踏込でロック解除トリガ) -->
+      <line id="r2_X1_in" class="ladder-line" x1="135" y1="115" x2="165" y2="115"/>
+      <text x="155" y="102" class="svg-label">X1(ﾌﾞﾚｰｷ)</text>
+      <line x1="165" y1="108" x2="165" y2="122" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="178" y1="108" x2="178" y2="122" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r2_X1_bar" class="ladder-line" x1="165" y1="115" x2="178" y2="115" style="opacity:0"/>
+      <line id="r2_X1_out" class="ladder-line" x1="178" y1="115" x2="215" y2="115"/>
+
+      <!-- 下段ブランチ Y1 (一度解除したら発進時にブレーキを離しても保持) -->
+      <path id="r2_Y1_in" class="ladder-line" d="M 135 115 L 135 152 L 165 152"/>
+      <text x="155" y="141" class="svg-label">Y1(保持)</text>
+      <line x1="165" y1="145" x2="165" y2="159" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="178" y1="145" x2="178" y2="159" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r2_Y1_bar" class="ladder-line" x1="165" y1="152" x2="178" y2="152" style="opacity:0"/>
+      <path id="r2_Y1_out" class="ladder-line" d="M 178 152 L 215 152 L 215 115"/>
+
+      <!-- コイル Y1 -->
+      <line id="r2_L3" class="ladder-line" x1="215" y1="115" x2="355" y2="115"/>
+      <text x="335" y="102" class="svg-label">Y1 (ﾛｯｸ解除)</text>
+      <path d="M 360 108 Q 352 115 360 122" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <path d="M 382 108 Q 390 115 382 122" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <circle id="lad_Y1_glow" cx="371" cy="115" r="9" fill="#22c55e" style="opacity:0"/>
+      <line id="r2_L4" class="ladder-line" x1="386" y1="115" x2="440" y2="115"/>
+
+      <!-- ===== 3段目：駆動出力 (Y0 + 急所④:Y1 + X3(Dレンジ) -> Y2) ===== -->
+      <line id="r3_L1" class="ladder-line on" x1="20" y1="215" x2="55" y2="215"/>
+      <text x="51" y="201" class="svg-label">Y0(起動)</text>
+      <line x1="55" y1="208" x2="55" y2="222" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="68" y1="208" x2="68" y2="222" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r3_Y0_bar" class="ladder-line" x1="55" y1="215" x2="68" y2="215" style="opacity:0"/>
+      <line id="r3_L2" class="ladder-line" x1="68" y1="215" x2="105" y2="215"/>
+
+      <!-- 【急所スロット④】ロック解除確認 Y1 (正解: A) -->
+      <g id="slot4Group" class="slot-clickable">
+        <rect x="105" y="192" width="58" height="35" rx="4" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-dasharray="3 2"/>
+        <text x="108" y="202" class="svg-label" fill="#fbbf24">④Y1(解除)</text>
+        <g id="slot4Symbol"></g>
+      </g>
+      <line id="r3_L3" class="ladder-line" x1="163" y1="215" x2="205" y2="215"/>
+
+      <!-- Dレンジ駆動指令 X3 -->
+      <text x="195" y="201" class="svg-label">X3(Dﾚﾝｼﾞ)</text>
+      <line x1="205" y1="208" x2="205" y2="222" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="218" y1="208" x2="218" y2="222" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r3_X3_bar" class="ladder-line" x1="205" y1="215" x2="218" y2="215" style="opacity:0"/>
+
+      <!-- コイル Y2 -->
+      <line id="r3_L4" class="ladder-line" x1="218" y1="215" x2="355" y2="215"/>
+      <text x="335" y="201" class="svg-label">Y2 (ﾓｰﾀ駆動)</text>
+      <path d="M 360 208 Q 352 215 360 222" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <path d="M 382 208 Q 390 215 382 222" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <circle id="lad_Y2_glow" cx="371" cy="215" r="9" fill="#22c55e" style="opacity:0"/>
+      <line id="r3_L5" class="ladder-line" x1="386" y1="215" x2="440" y2="215"/>
+    </svg>
+
+    <div id="exFeedbackBox" class="feedback-box">
+      <strong>【演習課題】</strong>
+      点線枠 <strong>①〜④</strong> をクリックして適切な接点（a接点 / b接点）を設定してください。<br>
+      ・<strong>キーボード操作：</strong> <code>[B]</code>長押しでブレーキ、押しながら <code>[S]</code>でスタート起動！起動後はブレーキを離し、<code>[D]</code>でシフトD発進、<code>[E]</code>で電源遮断（即座に全停止・再ロック）を確認できます。
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>例題 3: 高速ワーク検出・立ち上がり待ちとダブルコイルの罠 | PLC教材</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>PLC 実践例題演習（デバッグ・タイミング設計シミュレーター）</h1>
+    <div class="sub">【例題 3】ユニット立ち上がりタイムラグ・高速パルス検出・ダブルコイル（実行順序）の修正演習</div>
+  </div>
+  <div class="step-nav">
+    <a href="../index.html" class="step-badge">← トップへ</a>
+    <a href="../step3/index.html" class="step-badge">Step 3 復習</a>
+    <span class="step-badge active">例題 3: タイミングと実行順序</span>
+  </div>
+</header>
+
+<div class="main-grid">
+  <!-- 左ペイン：ライン動作モニター & 操作パネル -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>1. 検査コンベアライン ＆ 外部インテリユニット状態</span>
+      <span id="lineStatusBadge" class="status-badge badge-warn">停止中（まず設備電源ONを押してください）</span>
+    </div>
+
+    <div class="controls-bar">
+      <button id="btnSysPower" class="toggle-btn">① 設備メイン電源 [OFF]</button>
+      <button id="btnSendWork" class="push-btn">② 高速ワーク通過 (35ms)</button>
+      <button id="btnTriggerErr" class="danger-btn">③ 検査NG発生テスト</button>
+    </div>
+
+    <div class="controls-bar">
+      <label>メインスキャン負荷:
+        <select id="loopLoadSelect">
+          <option value="HEAVY">重たい無駄ループあり (スキャン 200ms遅延!)</option>
+          <option value="LIGHT">最適化済み・軽快処理 (スキャン 15ms)</option>
+        </select>
+      </label>
+      <button id="btnResetEx3">カウンタ・警報リセット</button>
+    </div>
+
+    <!-- ライン状態 SVG -->
+    <svg id="lineSvg" viewBox="0 0 460 250">
+      <!-- 外部検査インテリユニットの立ち上がり状態 -->
+      <rect x="16" y="14" width="428" height="62" rx="5" fill="#0f1319" stroke="#475569"/>
+      <text x="28" y="34" class="svg-text" font-weight="bold">外部検査ユニット（電源ON後、リンクアップまで約2.0秒かかる）</text>
+      <rect x="28" y="44" width="260" height="16" rx="3" fill="#1e293b" stroke="#334155"/>
+      <rect id="bootProgressBar" x="28" y="44" width="0" height="16" rx="3" fill="#38bdf8"/>
+      <text id="bootStatusText" x="300" y="56" class="svg-label" fill="#94a3b8">電源OFF (READY X1=0)</text>
+
+      <!-- コンベアとワーク通過 -->
+      <rect x="16" y="90" width="428" height="82" rx="5" fill="#0f1319" stroke="#475569"/>
+      <text x="28" y="110" class="svg-text" font-weight="bold">高速コンベアライン ＆ 光電センサ (X0)</text>
+      <line id="conveyorBeltLine" x1="35" y1="148" x2="425" y2="148" stroke="#64748b" stroke-width="4" stroke-dasharray="10 6"/>
+      <!-- センサ光軸 -->
+      <line x1="230" y1="115" x2="230" y2="146" stroke="#ef4444" stroke-width="2" stroke-dasharray="3 2"/>
+      <text x="236" y="126" class="svg-label" fill="#fca5a5">センサX0</text>
+      <!-- 移動するワーク -->
+      <rect id="workBox" x="40" y="126" width="24" height="20" rx="2" fill="#38bdf8" style="opacity:0;"/>
+
+      <!-- カウンタ・警報出力表示 -->
+      <rect x="16" y="184" width="210" height="54" rx="5" fill="#0f1319" stroke="#2e3646"/>
+      <text x="28" y="205" class="svg-label">通過実績 vs PLCカウント (D0)</text>
+      <text x="28" y="226" class="svg-text">通過: <tspan id="ex3RealCnt" fill="#38bdf8" font-weight="bold">0</tspan> 個 / カウント: <tspan id="ex3PlcCnt" fill="#4ade80" font-weight="bold">0</tspan> 個</text>
+
+      <rect id="alarmBox" x="236" y="184" width="208" height="54" rx="5" fill="#0f1319" stroke="#2e3646"/>
+      <text x="248" y="205" class="svg-label">異常警報ランプ出力 (Y1)</text>
+      <circle id="lampAlarmY1" cx="262" cy="222" r="8" fill="#334155"/>
+      <text id="alarmTextY1" x="278" y="226" class="svg-text" fill="#94a3b8">Y1 = OFF (消灯中)</text>
+    </svg>
+  </div>
+
+  <!-- 右ペイン：バグ入りラダーの修正演習 -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>2. バグ入りラダーの修正演習（①〜③をクリックしてデバッグせよ！）</span>
+      <button id="btnEx3Answer" style="font-size:0.75rem;">模範解答をセット</button>
+    </div>
+
+    <div class="controls-bar">
+      <span style="color:#fbbf24;">★ 初期状態は3つのバグ（起動フライング・カウント異常・ダブルコイル）が仕込まれています</span>
+    </div>
+
+    <!-- 3段ラダー図 SVG -->
+<!-- 変更後 -->
+<svg id="ex3LadderSvg" viewBox="0 0 460 265">
+  <line x1="20" y1="8" x2="20" y2="255" stroke="#94a3b8" stroke-width="4"/>
+  <line x1="440" y1="8" x2="440" y2="255" stroke="#94a3b8" stroke-width="4"/>
+
+      <!-- 1段目：ユニット立ち上がり待ちインターロック ([急所①: X1(READY)] -> Y0(運転許可)) -->
+      <line id="r1_L1" class="ladder-line on" x1="20" y1="36" x2="65" y2="36"/>
+      <g id="ex3Slot1" class="slot-clickable">
+        <rect x="65" y="12" width="76" height="38" rx="4" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-dasharray="3 2"/>
+        <text x="69" y="23" class="svg-label" fill="#fbbf24">①X1(READY)</text>
+        <g id="ex3Slot1Sym"></g>
+      </g>
+      <line id="r1_L2" class="ladder-line" x1="141" y1="36" x2="345" y2="36"/>
+      <text x="325" y="22" class="svg-label">Y0 (ｺﾝﾍﾞｱ運転)</text>
+      <path d="M 350 28 Q 342 36 350 44" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <path d="M 372 28 Q 380 36 372 44" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+      <circle id="glowEx3Y0" cx="361" cy="36" r="8" fill="#22c55e" style="opacity:0"/>
+      <line id="r1_L3" class="ladder-line" x1="376" y1="36" x2="440" y2="36"/>
+
+      <!-- 2段目：ワークカウント ([Y0] + [急所②: X0検出方式] -> INC D0) -->
+      <line id="r2_L1" class="ladder-line on" x1="20" y1="100" x2="55" y2="100"/>
+      <text x="52" y="86" class="svg-label">Y0(運転)</text>
+      <line x1="55" y1="92" x2="55" y2="108" stroke="#cbd5e1" stroke-width="2"/>
+      <line x1="68" y1="92" x2="68" y2="108" stroke="#cbd5e1" stroke-width="2"/>
+      <line id="r2_Y0_bar" class="ladder-line" x1="55" y1="100" x2="68" y2="100" style="opacity:0"/>
+      <line id="r2_L2" class="ladder-line" x1="68" y1="100" x2="105" y2="100"/>
+
+      <g id="ex3Slot2" class="slot-clickable">
+        <rect x="105" y="76" width="84" height="45" rx="4" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-dasharray="3 2"/>
+        <text x="109" y="87" class="svg-label" fill="#fbbf24">②X0(検出方式)</text>
+        <g id="ex3Slot2Sym"></g>
+      </g>
+      <line id="r2_L3" class="ladder-line" x1="189" y1="100" x2="310" y2="100"/>
+      <rect x="310" y="86" width="82" height="26" rx="3" fill="#0f1319" stroke="#94a3b8"/>
+      <text x="318" y="103" class="svg-text">[ INC D0 ]</text>
+      <line id="r2_L4" class="ladder-line" x1="392" y1="100" x2="440" y2="100"/>
+
+    <!-- 3段目：異常警報出力 ([急所③: ダブルコイル解消]) -->
+    <!--     <line id="r3_L1" class="ladder-line on" x1="20" y1="175" x2="40" y2="175"/>-->
+    <g id="ex3Slot3" class="slot-clickable">
+      <rect x="22" y="138" width="416" height="114" rx="5" fill="rgba(245,158,11,0.10)" stroke="#f59e0b" stroke-dasharray="4 2"/>
+      <text x="40" y="153" class="svg-label" fill="#fbbf24" font-weight="bold">③ 警報出力回路（クリックで「ダブルコイル(NG)」⇔「OR並列統合(OK)」切替）</text>
+      <g id="ex3Slot3Sym"></g>
+    </g>
+
+    </svg>
+
+    <div id="ex3FeedbackBox" class="feedback-box">
+      <strong>【デバッグ課題】</strong><br>
+      1. <strong>①X1(READY)</strong>：電源ONから約2.0秒後にリンクアップする <code>X1</code> を待ってからコンベア（Y0）を動かす接点を選んでください。<br>
+      2. <strong>②X0(検出方式)</strong>：「a接点(連続ON)」だと通過中ずっと加算されます。「立上りパルス(↑)」を選び、左上のスキャン負荷も「軽快処理」へ見直してください。<br>
+      3. <strong>③警報出力回路</strong>：<code>Y1</code> を2箇所で直接駆動する<strong>ダブルコイル（後勝ち上書き）</strong>を解消してください。
+    </div>
+  </div>
+</div>
+
+<!-- 下部追加パネル：ダブルコイルがツールで許容される背景と現場の鉄則 -->
+<div class="panel" style="margin-top: 4px;">
+  <div class="panel-title">
+    <span>3. 【実務コラム】なぜ開発ツールはデフォルトで「ダブルコイル」を許容しているのか？</span>
+    <span style="font-size: 0.78rem; color: var(--text-muted);">互換性と意図的利用の背景</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; font-size: 0.82rem; line-height: 1.55; color: #cbd5e1;">
+    <div style="background: #141820; border-left: 3px solid var(--warn-color); padding: 9px 11px; border-radius: 0 4px 4px 0;">
+      <strong style="color: #fbbf24;">1. 開発ツールの「ダブルコイルチェック」の罠</strong><br>
+      近年のPLC開発ソフトには重複コイルを検出するチェック機能がありますが、初期設定ではエラーにならず許容されていることが少なくありません。これは過去の古いプログラム資産との互換性を保つためや、特定の制御手法を妨げないためです。
+    </div>
+
+    <div style="background: #141820; border-left: 3px solid var(--accent-blue); padding: 9px 11px; border-radius: 0 4px 4px 0;">
+      <strong style="color: var(--accent-blue);">2. 意図的にダブルコイルが使われる例外ケース</strong><br>
+      過去の現場では、条件ジャンプ（<code>CJ</code>命令など）で「自動運転ブロック」と「手動調整ブロック」の実行経路を完全に排他切り替えし、同じ出力リレー（<code>Y</code>）を意図的に使い分ける手法も存在しました。
+    </div>
+
+    <div style="background: #141820; border-left: 3px solid var(--logic-on); padding: 9px 11px; border-radius: 0 4px 4px 0;">
+      <strong style="color: #4ade80;">3. 現代の現場における設計の鉄則</strong><br>
+      しかし、通常のサイクリック演算内で同じ出力コイルを2箇所に書くと「後勝ち上書き」のバグを招き、第三者が保守する際も極めて読みづらくなります。特別な理由がない限り、出力は<strong>内部リレー（M）で条件を分けて最後にOR統合し、1箇所のコイルにまとめる</strong>のが鉄則です。
+    </div>
+  </div>
+</div>
+
+
+<script src="app.js"></script>
+</body>
+</html>
