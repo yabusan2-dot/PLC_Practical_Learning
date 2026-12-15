@@ -3,7 +3,7 @@
 このリポジトリは、PLC（プログラマブルロジックコントローラ）の基礎から実践的なラダー図設計までを学ぶための実習教材です。
 
 📖 **Web教材ページ（GitHub Pages）はこちら:**  
-👉 [https://github.com/yabusan2-dot/PLC_Practical_Learning/](https://github.com/yabusan2-dot/PLC_Practical_Learning/)
+👉 [https://yabusan2-dot.github.io/PLC_Practical_Learning/](https://yabusan2-dot.github.io/PLC_Practical_Learning/)
 
 ---
 
