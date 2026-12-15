@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 0: 電磁リレーと有配線自己保持の仕組み | PLC教材</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>PLC 物理配線 × 論理プログラム 連動シミュレーター</h1>
+    <div class="sub">【Step 0：導入編】ラダーの前に知っておくべき「電磁リレー」と「自己保持」の物理メカニズム</div>
+  </div>
+  <div class="step-nav">
+    <a href="../index.html" class="step-badge">← トップへ</a>
+    <span class="step-badge active">Step 0: 有配線リレー</span>
+    <a href="../step1/index.html" class="step-badge">Step 1 へ進む →</a>
+  </div>
+</header>
+
+<div class="main-grid">
+  <!-- 左ペイン：有配線リレー回路シミュレーター (SVG) -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>1. 有配線（ハードウェア）自己保持回路の電気的メカニズム</span>
+      <span id="relayStateBadge" class="status-badge badge-off">状態：待機中（コイル無励磁・接点開放）</span>
+    </div>
+
+    <div class="controls-bar">
+      <button id="btnStartPb" class="push-btn">① 起動ボタン (NO) を押す</button>
+      <button id="btnStopPb" class="push-btn danger-btn">② 停止ボタン (NC) を押す</button>
+      <span id="actionHint" class="muted-note">※起動ボタンを1回押して離してみてください</span>
+    </div>
+
+    <!-- 有配線リレー SVG -->
+    <svg id="relayHwSvg" viewBox="0 0 540 310">
+      <!-- DC24V電源ユニット -->
+      <rect x="14" y="18" width="76" height="274" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="23" y="40" class="svg-text" font-weight="bold">DC24V電源</text>
+      <circle cx="74" cy="70" r="5" fill="#ef4444"/>
+      <text x="40" y="74" class="svg-text" fill="#fca5a5">+24V</text>
+      <circle cx="74" cy="260" r="5" fill="#3b82f6"/>
+      <text x="48" y="264" class="svg-text" fill="#93c5fd">0V</text>
+
+      <!-- +24V 母線（上段） -->
+      <path id="wPwrMain" class="wire v24 active-flow" d="M 74 70 L 115 70"/>
+
+      <!-- 停止ボタン (NC: 常時閉路) -->
+      <rect x="115" y="42" width="66" height="52" rx="4" fill="#0f1319" stroke="#64748b" stroke-dasharray="3 2"/>
+      <text x="122" y="55" class="svg-label">停止 (NC)</text>
+      <circle cx="126" cy="70" r="3" fill="#cbd5e1"/>
+      <circle cx="170" cy="70" r="3" fill="#cbd5e1"/>
+      <line id="stopBlade" x1="126" y1="73" x2="172" y2="73" stroke="#f8fafc" stroke-width="3"/>
+
+      <!-- 停止ボタン -> 分岐点A -->
+      <path id="wAfterStop" class="wire v24 active-flow" d="M 173 70 L 210 70"/>
+
+      <!-- ルートA：起動ボタン (NO) 経路 -->
+      <path id="wStartIn" class="wire v24" d="M 210 70 L 235 70"/>
+      <rect x="235" y="42" width="66" height="52" rx="4" fill="#0f1319" stroke="#64748b" stroke-dasharray="3 2"/>
+      <text x="242" y="55" class="svg-label">起動 (NO)</text>
+      <circle cx="246" cy="70" r="3" fill="#cbd5e1"/>
+      <circle cx="290" cy="70" r="3" fill="#cbd5e1"/>
+      <line id="startBlade" x1="246" y1="70" x2="288" y2="57" stroke="#f8fafc" stroke-width="3"/>
+      <path id="wStartOut" class="wire" d="M 293 70 L 325 70 L 325 135"/>
+
+      <!-- ルートB：自己保持バイパス（迂回路）経路 -->
+      <path id="wBypassIn" class="wire v24" d="M 210 70 L 210 145 L 250 145"/>
+      <text x="132" y="138" class="svg-label" fill="#fbbf24">★ 迂回路(バイパス)</text>
+
+      <!-- ===== 電磁リレー CR1 本体ボックス ===== -->
+      <rect id="relayBodyBox" x="235" y="112" width="215" height="158" rx="6" fill="#161e2e" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="248" y="130" class="svg-text" fill="#38bdf8" font-weight="bold">電磁リレー (CR1) 内部構造</text>
+
+      <!-- 接点①：自己保持用 a接点 -->
+      <text x="248" y="168" class="svg-label">a接点① (自己保持用)</text>
+      <circle cx="253" cy="145" r="3" fill="#cbd5e1"/>
+      <circle cx="295" cy="145" r="3" fill="#cbd5e1"/>
+      <line id="cr1Contact1" x1="253" y1="145" x2="292" y2="134" stroke="#f8fafc" stroke-width="3"/>
+      <path id="wBypassOut" class="wire" d="M 298 145 L 325 145 L 325 135"/>
+
+      <!-- コイルへの合流線 -->
+      <path id="wToCoil" class="wire" d="M 325 135 L 365 135 L 365 155"/>
+
+      <!-- 電磁石コイル -->
+      <rect id="coilCore" x="347" y="155" width="36" height="58" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <path d="M 347 167 L 383 175 M 347 179 L 383 187 M 347 191 L 383 199" stroke="#94a3b8" stroke-width="1.5"/>
+      <text x="390" y="182" class="svg-label">コイル</text>
+      <text id="magnetStatusText" x="390" y="196" class="svg-label" fill="#94a3b8">(磁力OFF)</text>
+
+      <!-- 機械的リンク（電磁石が接点①・②を引っ張る破線） -->
+      <line id="mechLink1" x1="274" y1="142" x2="274" y2="232" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3 2"/>
+      <line id="mechLink2" x1="274" y1="184" x2="347" y2="184" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+      <!-- コイル -> 0V 帰還線 -->
+      <path id="wCoilTo0V" class="wire" d="M 365 213 L 365 260 L 74 260"/>
+
+      <!-- 接点②：外部負荷（運転ランプ）用 a接点 -->
+      <text x="248" y="255" class="svg-label">a接点② (負荷駆動用)</text>
+      <path id="wire_v24" class="wire v24" d="M 115 70 L 115 232 L 250 232"/>
+      <circle cx="253" cy="232" r="3" fill="#cbd5e1"/>
+      <circle cx="295" cy="232" r="3" fill="#cbd5e1"/>
+      <line id="cr1Contact2" x1="253" y1="232" x2="292" y2="221" stroke="#f8fafc" stroke-width="3"/>
+
+      <!-- 接点② -> 運転ランプ -> 0V -->
+      <path id="wLampIn" class="wire" d="M 298 232 L 475 232"/>
+      <circle id="runLampCircle" cx="495" cy="232" r="16" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+      <text x="476" y="208" class="svg-label">運転ランプ</text>
+      <path id="wLampOut" class="wire" d="M 495 248 L 495 260 L 365 260"/>
+    </svg>
+  </div>
+
+  <!-- 右ペイン：解説ストーリー ＆ ラダー図への橋渡し -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>2. なぜ「自分の出力で自分を保持」できるのか？（4段階の解説）</span>
+    </div>
+
+    <div class="story-list">
+      <div id="stepCard1" class="story-card active-step">
+        <div class="step-num">STEP 1：待機状態（電磁石OFF）</div>
+        <p>停止ボタン（NC）は閉じていますが、起動ボタン（NO）もリレー接点も開いているため、コイルに電気は流れず電磁石は働いていません。</p>
+      </div>
+
+      <div id="stepCard2" class="story-card">
+        <div class="step-num">STEP 2：起動ボタン（NO）を押す</div>
+        <p><code>+24V → 停止(NC) → 起動(NO) → コイル → 0V</code> の道が繋がり、電磁石がONになります。磁力で鉄片が引かれ、<strong>2つのa接点（①と②）が同時に物理的に閉じます</strong>。</p>
+      </div>
+
+      <div id="stepCard3" class="story-card">
+        <div class="step-num">STEP 3：指を離しても消えない「迂回路（バイパス）」</div>
+        <p>起動ボタンから指を離すと上の道は切れますが、すでに<strong>「a接点①」が閉じている</strong>ため、電気が下の<strong>迂回路（バイパス）</strong>を通ってコイルに流れ続けます。これが<strong>自己保持</strong>の正体です。</p>
+      </div>
+
+      <div id="stepCard4" class="story-card">
+        <div class="step-num">STEP 4：停止ボタン（NC）を押すと解除</div>
+        <p>左上の停止ボタン（NC）を押すと、迂回路を含めた大元の電気供給が断たれます。電磁石の磁力が消え、バネの力で接点①・②がパチンと元に戻り停止します。</p>
+      </div>
+    </div>
+
+    <div class="bridge-box">
+      <strong>💡 PLCラダープログラムへの橋渡し</strong><br>
+      昔はこの電磁リレーを何十個も並べて電線で繋いでいました。<strong>PLCのラダー図（次の Step 1）は、この「電磁石（コイル）」と「機械スイッチ（a接点・b接点）」を、マイコンのメモリ上の仮想部品に置き換えたもの</strong>です。仕組みが分かれば、もう魔法には見えません！
+      <div style="margin-top: 8px; text-align: right;">
+        <a href="../step1/index.html" class="next-link-btn">Step 1（PLCラダーの自己保持）へ進む →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 下部追加パネル：リレーの基本原理（別回路のON/OFFと自己保持への応用） -->
+<div class="panel" style="margin-top: 4px;">
+  <div class="panel-title">
+    <span>3. 【リレーの基本原理】電気的に独立した「別の回路」を動かす仕組み</span>
+    <span id="basicRelayBadge" class="status-badge badge-off">基本動作：ボタン未押下（別回路OFF）</span>
+  </div>
+
+  <div class="main-grid" style="align-items: center;">
+    <!-- 左：別電源のランプを動かすシンプルリレー図 (SVG) -->
+    <div>
+      <div class="controls-bar" style="margin-bottom: 8px;">
+        <button id="btnBasicPb" class="push-btn">操作ボタン (NO) を押す（長押し）</button>
+        <span class="muted-note">※押している間だけ別の回路がONになります</span>
+      </div>
+
+      <svg id="basicRelaySvg" viewBox="0 0 540 190">
+        <!-- 左側：制御用電源 (DC24V) -->
+        <rect x="14" y="16" width="82" height="158" rx="4" fill="#1e293b" stroke="#475569"/>
+        <text x="22" y="36" class="svg-text" font-weight="bold">制御電源</text>
+        <text x="26" y="51" class="svg-label" fill="#fca5a5">(DC24V)</text>
+        <circle cx="80" cy="70" r="4" fill="#ef4444"/>
+        <circle cx="80" cy="145" r="4" fill="#3b82f6"/>
+
+        <!-- リレー本体 (絶縁境界) -->
+        <rect x="210" y="22" width="135" height="146" rx="6" fill="#161e2e" stroke="#38bdf8" stroke-width="1.5"/>
+        <text x="234" y="40" class="svg-text" fill="#38bdf8" font-weight="bold">電磁リレー</text>
+
+        <!-- コイル -->
+        <rect id="bCoilCore" x="229" y="82" width="32" height="46" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+        <path d="M 229 92 L 261 99 M 229 103 L 261 110 M 229 114 L 261 121" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="228" y="142" class="svg-label">コイル</text>
+        <path id="bWireCoilRet" class="wire v0" d="M 245 128 L 245 145 L 80 145"/>
+
+        <!-- 機械的リンク -->
+        <line id="bMechLink" x1="261" y1="105" x2="305" y2="105" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+        <!-- 操作ボタン (NO) -->
+        <path id="bWirePwr" class="wire" d="M 80 70 L 125 70"/>
+        <rect x="125" y="45" width="64" height="48" rx="4" fill="#0f1319" stroke="#64748b" stroke-dasharray="3 2"/>
+        <text x="132" y="58" class="svg-label">ボタン(NO)</text>
+        <circle cx="136" cy="70" r="3" fill="#cbd5e1"/>
+        <circle cx="178" cy="70" r="3" fill="#cbd5e1"/>
+        <line id="bBtnBlade" x1="136" y1="70" x2="176" y2="57" stroke="#f8fafc" stroke-width="3"/>
+        <path id="bWireToCoil" class="wire" d="M 181 70 L 245 70 L 245 82"/>
+
+        <!-- リレー接点 (a接点) -->
+        <circle cx="305" cy="85" r="3" fill="#cbd5e1"/>
+        <circle cx="305" cy="125" r="3" fill="#cbd5e1"/>
+        <line id="bRelayContact" x1="305" y1="125" x2="318" y2="88" stroke="#f8fafc" stroke-width="3"/>
+        <text x="288" y="68" class="svg-label">a接点</text>
+
+        <!-- 右側：別の回路（別電源 ＋ ランプ） -->
+        <rect x="435" y="16" width="90" height="158" rx="4" fill="#1e293b" stroke="#f59e0b" stroke-dasharray="4 2"/>
+        <text x="446" y="36" class="svg-text" fill="#fbbf24" font-weight="bold">別の電源</text>
+        <text x="444" y="51" class="svg-label">(AC100V等)</text>
+        <circle cx="450" cy="70" r="4" fill="#f59e0b"/>
+        <circle cx="450" cy="145" r="4" fill="#38bdf8"/>
+
+        <!-- 別回路の配線 -->
+        <path id="bLoadWire1" class="wire" d="M 450 70 L 305 70 L 305 85"/>
+        <path id="bLoadWire2" class="wire" d="M 305 125 L 305 145 L 365 145"/>
+
+        <!-- 負荷ランプ -->
+        <circle id="bLoadLamp" cx="385" cy="145" r="14" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+        <text x="366" y="123" class="svg-label">別回路ランプ</text>
+        <path id="bLoadWire3" class="wire" d="M 399 145 L 450 145"/>
+      </svg>
+    </div>
+
+    <!-- 右：自己保持への種明かし解説 -->
+    <div class="story-list">
+      <div class="story-card active-step">
+        <div class="step-num">① リレーの本質：電気的に切り離された「別の回路」をON/OFFする</div>
+        <p>左側の制御回路（ボタン＋コイル）と、右側の負荷回路（別電源＋ランプ）は<strong>電線が一切繋がっていません（絶縁されています）</strong>。コイルに電気を流すと磁力で右側のスイッチが閉じ、まったく別の電源の回路を安全にON/OFFできます。</p>
+      </div>
+      <div class="story-card active-step" style="border-left-color: var(--warn-color);">
+        <div class="step-num" style="color: #fbbf24;">② 自己保持の種明かし：「別の回路」を自分の駆動用に戻す！</div>
+        <p>この「リレースイッチによってON/OFFできる別の回路の電気」を、ランプだけでなく<strong>自分自身のコイルを駆動する回路（バイパス）にも繋ぎ直したもの</strong>が、上段の<strong>自己保持回路</strong>です。これだけで、ボタンから指を離しても自分で自分を動かし続けられるようになります。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

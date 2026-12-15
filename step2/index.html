@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 2: シンク/ソース配線とダイオード逆接続の罠 | PLC教材</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>PLC 物理配線 × 論理プログラム 連動シミュレーター</h1>
+    <div class="sub">【Step 2】シンク(NPN) / ソース(PNP) の電流ループ と ダイオード内蔵リレー逆接続破損</div>
+  </div>
+  <div class="step-nav">
+    <a href="../index.html" class="step-badge">← トップへ</a>
+    <a href="../step1/index.html" class="step-badge">Step 1</a>
+    <span class="step-badge active">Step 2: シンク/ソース</span>
+    <span class="step-badge">Step 3</span>
+  </div>
+</header>
+
+<div class="main-grid">
+  <!-- 左ペイン：物理配線層 (双方向フォトカプラ & NPN/PNPセンサ) -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>1. 物理層：入力回路の極性と双方向フォトカプラ</span>
+      <span id="inputPolarityBadge" class="status-badge badge-ok">シンク入力(NPN接続)成立</span>
+    </div>
+
+    <div class="controls-bar">
+      <label>入力機器:
+        <select id="sensorTypeSelect">
+          <option value="SW">機械式スイッチ (無電圧接点)</option>
+          <option value="NPN">NPN近接センサ (黒線→0V吸い込み)</option>
+          <option value="PNP">PNP近接センサ (黒線→+24V吐き出し)</option>
+        </select>
+      </label>
+      <label>PLC S/S端子:
+        <select id="ssTerminalSelect">
+          <option value="24V">+24V 接続 (NPNセンサ/シンク用)</option>
+          <option value="0V">0V 接続 (PNPセンサ/ソース用)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="controls-bar">
+      <button id="btnInputAct" class="push-btn">入力ON (スイッチ押下 / ワーク検出)</button>
+      <span id="sensorNote" class="muted-note">※無電圧接点は極性を選びません</span>
+    </div>
+
+    <!-- 入力回路 SVG -->
+    <svg id="inHwSvg" viewBox="0 0 460 275">
+      <!-- DC24V電源 -->
+      <rect x="12" y="16" width="72" height="240" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="20" y="38" class="svg-text" font-weight="bold">DC24V</text>
+      <circle cx="70" cy="65" r="5" fill="#ef4444"/>
+      <text x="36" y="69" class="svg-text" fill="#fca5a5">+24V</text>
+      <circle cx="70" cy="225" r="5" fill="#3b82f6"/>
+      <text x="45" y="229" class="svg-text" fill="#93c5fd">0V</text>
+
+      <!-- PLC 入力ユニット -->
+      <rect x="255" y="16" width="192" height="240" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="268" y="38" class="svg-text" fill="#38bdf8" font-weight="bold">PLC 入力ユニット</text>
+
+      <!-- S/S と X0 端子 -->
+      <circle cx="270" cy="75" r="6" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <text x="282" y="79" class="svg-text" font-weight="bold">S/S (コモン)</text>
+      <circle cx="270" cy="175" r="6" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <text x="282" y="179" class="svg-text" font-weight="bold">X0 入力端子</text>
+
+      <!-- S/S 配線 -->
+      <path id="wireSS" class="wire v24" d="M 70 65 L 105 65 L 105 75 L 264 75"/>
+      <text id="lblSS" x="115" y="68" class="svg-label">S/S = +24V</text>
+
+      <!-- 外部機器電源線 (茶:+24V, 青:0V) -->
+      <path id="wireBrown" class="wire v24" d="M 70 65 L 132 65 L 132 120 L 150 120"/>
+      <path id="wireBlue" class="wire v0" d="M 70 225 L 132 225 L 132 205 L 150 205"/>
+
+      <!-- 外部機器ボックス -->
+      <rect x="145" y="105" width="75" height="115" rx="4" fill="#0f172a" stroke="#64748b"/>
+      <text id="devBoxTitle" x="152" y="120" class="svg-label">機械接点SW</text>
+      <text id="lblBrown" x="150" y="135" class="svg-label" fill="#fca5a5" style="display:none;">茶(+24V)</text>
+      <text id="lblBlue" x="150" y="213" class="svg-label" fill="#93c5fd" style="display:none;">青(0V)</text>
+      <text x="192" y="168" class="svg-label">黒(出)</text>
+
+      <!-- 機器内部スイッチ素子 -->
+      <circle cx="168" cy="150" r="3" fill="#ef4444"/>
+      <circle cx="168" cy="195" r="3" fill="#3b82f6"/>
+      <circle cx="195" cy="175" r="3" fill="#cbd5e1"/>
+      <line id="devBlade" x1="168" y1="195" x2="192" y2="182" stroke="#f8fafc" stroke-width="3"/>
+
+      <!-- 黒線 (機器 -> X0) -->
+      <path id="wireBlack" class="wire" d="M 198 175 L 264 175"/>
+
+      <!-- 双方向フォトカプラ (逆並列LED1 / LED2) -->
+      <path id="inTopBus" class="wire" d="M 276 75 L 355 75 L 355 98"/>
+      <path id="inBotBus" class="wire" d="M 276 175 L 355 175 L 355 152"/>
+      <rect x="320" y="98" width="70" height="54" rx="4" fill="#0f172a" stroke="#64748b"/>
+
+      <!-- LED1 (シンク時点灯: S/S -> X0) -->
+      <circle id="ledSink" cx="338" cy="125" r="9" fill="#334155"/>
+      <text x="326" y="111" class="svg-label">LED1</text>
+
+      <!-- LED2 (ソース時点灯: X0 -> S/S) -->
+      <circle id="ledSource" cx="372" cy="125" r="9" fill="#334155"/>
+      <text x="360" y="111" class="svg-label">LED2</text>
+
+      <text id="currentDirLabel" x="322" y="147" class="svg-label" fill="#38bdf8">電流: なし</text>
+
+      <!-- 内部メモリ X0 -->
+      <rect x="275" y="210" width="155" height="32" rx="4" fill="#0f172a" stroke="#475569"/>
+      <text x="285" y="230" class="svg-text">内部メモリ X0 = <tspan id="memX0Text" font-weight="bold">0</tspan></text>
+    </svg>
+  </div>
+
+  <!-- 右ペイン：論理層 (プログラムは不変であることを実証) -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>2. 論理層：PLC プログラム (配線が変わっても一切不変！)</span>
+      <span class="muted-note">抽象化された 0 / 1 の世界</span>
+    </div>
+
+    <div class="controls-bar" style="justify-content: space-between;">
+      <span style="color:#4ade80; font-weight:bold;">★ 重要：シンクでもソースでもラダー・ニモニック・STは1文字も変わりません</span>
+    </div>
+
+    <!-- ラダー図 SVG -->
+    <svg id="ladderSvg" viewBox="0 0 460 115">
+      <line x1="25" y1="12" x2="25" y2="102" stroke="#94a3b8" stroke-width="4"/>
+      <line x1="435" y1="12" x2="435" y2="102" stroke="#94a3b8" stroke-width="4"/>
+
+      <line id="lad_L1" class="ladder-line on" x1="25" y1="55" x2="95" y2="55"/>
+      <text x="98" y="36" class="svg-text">X0 (入力)</text>
+      <line x1="95" y1="45" x2="95" y2="65" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line x1="115" y1="45" x2="115" y2="65" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line id="lad_X0_bar" class="ladder-line" x1="95" y1="55" x2="115" y2="55" style="opacity:0"/>
+
+      <line id="lad_L2" class="ladder-line" x1="115" y1="55" x2="325" y2="55"/>
+      <text x="315" y="36" class="svg-text">Y0 (出力駆動)</text>
+      <path d="M 330 45 Q 320 55 330 65" stroke="#cbd5e1" stroke-width="2.5" fill="none"/>
+      <path d="M 360 45 Q 370 55 360 65" stroke="#cbd5e1" stroke-width="2.5" fill="none"/>
+      <circle id="lad_Y0_glow" cx="345" cy="55" r="10" fill="#22c55e" style="opacity:0"/>
+      <line id="lad_L3" class="ladder-line" x1="365" y1="55" x2="435" y2="55"/>
+    </svg>
+
+    <div class="code-grid">
+      <div class="code-box">
+        <h4>ニモニック (Mnemonic)</h4>
+        <div id="mnem0" class="mnem-row"><span>0000  LD   X0</span><span id="mVal0">OFF</span></div>
+        <div id="mnem1" class="mnem-row"><span>0001  OUT  Y0</span><span id="mVal1">OFF</span></div>
+      </div>
+      <div class="code-box">
+        <h4>ST言語 (Structured Text)</h4>
+        <div>Y0 := X0;</div>
+        <div style="margin-top:6px; font-size:0.78rem;">
+          X0: <span id="stX0" class="st-val">FALSE</span> |
+          Y0: <span id="stY0" class="st-val">FALSE</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mini-note-box">
+      <strong>なぜプログラムを変えなくてよいのか？</strong><br>
+      入力ユニットの双方向フォトカプラが「どちら向きの電流でも光に変換して <code>X0=1</code> にする」ため、CPU内部のメモリ空間では配線の違いが完全に吸収されます。
+    </div>
+  </div>
+</div>
+
+<!-- 下部実験室：出力回路とダイオード内蔵リレー逆接続破損シミュレーション -->
+<div id="outLabPanel" class="panel">
+  <div class="panel-title">
+    <span>3. 【現場の悲劇】PLC出力回路と「ダイオード内蔵リレー」逆接続ショート実験</span>
+    <span id="outHealthBadge" class="status-badge badge-ok">出力トランジスタ・リレー：正常</span>
+  </div>
+
+  <div class="controls-bar">
+    <label>リレーコイルの極性配線:
+      <select id="relayPolaritySelect">
+        <option value="NORMAL">正常接続 (+端子に+24V / -端子にY0)</option>
+        <option value="REVERSE">逆接続ミス！ (+端子にY0 / -端子に+24V)</option>
+      </select>
+    </label>
+    <button id="btnResetDamage">故障リセット (新品ユニット・リレーへ交換)</button>
+    <span class="muted-note">※逆接続を選んで上の「入力ON」を押すと、Y0がONした瞬間に短絡事故が起きます</span>
+  </div>
+
+  <div class="out-lab-grid">
+    <svg id="outHwSvg" viewBox="0 0 620 175">
+      <!-- PLC 出力ユニット (シンク出力: NPNトランジスタ) -->
+      <rect x="15" y="15" width="210" height="145" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="28" y="36" class="svg-text" fill="#38bdf8" font-weight="bold">PLC シンク出力ユニット (Y0)</text>
+
+      <!-- 内部出力トランジスタ -->
+      <rect x="55" y="55" width="75" height="60" rx="4" fill="#0f172a" stroke="#64748b"/>
+      <text x="64" y="72" class="svg-label">出力Tr (Y0)</text>
+      <text id="trStatusText" x="66" y="102" class="svg-text" fill="#94a3b8">OFF (遮断)</text>
+
+      <circle cx="210" cy="65" r="6" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <text x="172" y="69" class="svg-text" font-weight="bold">Y0</text>
+
+      <circle cx="210" cy="130" r="6" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <text x="162" y="134" class="svg-text" font-weight="bold">COM</text>
+
+      <!-- 内部配線 -->
+      <path id="outTrWire" class="wire" d="M 204 65 L 130 65"/>
+      <path class="wire v0" d="M 92 115 L 92 130 L 204 130"/>
+
+      <!-- 外部 DC24V電源 -->
+      <rect x="520" y="15" width="85" height="145" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="530" y="36" class="svg-text" font-weight="bold">DC24V</text>
+      <circle cx="535" cy="65" r="5" fill="#ef4444"/>
+      <text x="546" y="69" class="svg-text" fill="#fca5a5">+24V</text>
+      <circle cx="535" cy="130" r="5" fill="#3b82f6"/>
+      <text x="546" y="134" class="svg-text" fill="#93c5fd">0V</text>
+
+      <!-- COM -> 0V -->
+      <path class="wire v0" d="M 216 130 L 530 130"/>
+
+      <!-- 外部負荷：ダイオード内蔵リレー -->
+      <rect x="310" y="25" width="145" height="85" rx="4" fill="#0f172a" stroke="#94a3b8"/>
+      <text x="322" y="42" class="svg-text" font-weight="bold">ダイオード内蔵リレー</text>
+      <text id="relayPlusMark" x="435" y="68" class="svg-text" fill="#ef4444" font-weight="bold">+</text>
+      <text id="relayMinusMark" x="318" y="68" class="svg-text" fill="#3b82f6" font-weight="bold">-</text>
+
+      <!-- 電源(+24V) -> リレー右端子 -->
+      <path id="wirePwrToRelay" class="wire v24" d="M 530 65 L 455 65"/>
+      <!-- リレー左端子 -> Y0端子 -->
+      <path id="wireRelayToY0" class="wire" d="M 310 65 L 216 65"/>
+
+      <!-- コイル経路 (上段：右の+側から左の-側へ描画) -->
+      <path class="wire wire-coil" d="M 432 65 L 401 65"/>
+      <rect x="355" y="57" width="46" height="16" rx="2" fill="#1e293b" stroke="#94a3b8"/>
+      <text x="364" y="69" class="svg-label">コイル</text>
+      <path class="wire wire-coil" d="M 355 65 L 328 65"/>
+
+      <!-- 内蔵ダイオード経路 (下段並列) -->
+<!-- 内蔵ダイオード経路 (右から左へ描画) -->
+      <path id="wireDiodePath" class="wire" d="M 425 65 L 425 90 L 335 90 L 335 65"/>
+      <polygon id="diodeTriangle" points="370,82 370,98 386,90" fill="#cbd5e1"/>
+      <line id="diodeBar" x1="386" y1="82" x2="386" y2="98" stroke="#cbd5e1" stroke-width="2.5"/>
+      <text x="346" y="105" class="svg-label">内蔵ダイオード</text>
+
+      <!-- ショート破損時の火花・煙演出 -->
+      <g id="shortBurstGroup" style="display:none;">
+        <circle cx="378" cy="90" r="18" fill="rgba(239, 68, 68, 0.35)"/>
+        <text x="312" y="152" fill="#facc15" font-size="12" font-weight="bold">⚡ 短絡過電流！焦げ臭い匂い…素子破損！</text>
+      </g>
+    </svg>
+
+    <div id="disasterLog" class="disaster-log">
+      <strong>【正常待機中】</strong><br>
+      正常接続では、内蔵ダイオードが逆バイアスとなり電流をブロックし、リレーのコイルだけが安全に励磁されます。<br>
+      ※「逆接続ミス！」に切り替えてY0をONにすると、ダイオードが順方向ショートし、派手な煙は出なくとも<strong>独特の焦げ臭い匂いとともにY0出力トランジスタや内蔵ダイオードが静かにパンク</strong>します。
+    </div>
+    <!-- 現場コラム：開発机上での自己I/O直結テストの罠 -->
+<div class="panel" style="border-left: 4px solid var(--warn-color);">
+  <div class="panel-title">
+    <span>【開発現場の教訓】サービス電源付きPLCでの「自己 I/O 直結テスト」による出力破損</span>
+    <span class="muted-note">机上デバッグ時の最重要注意点</span>
+  </div>
+  <div style="font-size: 0.84rem; line-height: 1.6; color: #cbd5e1;">
+    <p>
+      サービス電源（内蔵DC24V）を備えたシーケンサでプログラムの単体デバッグを行う際、専用治具を使わずバラ線で<strong>自分自身の出力（Y）と入力（X）を直結して動作模擬</strong>を行うケースがよくあります。
+    </p>
+    <p style="margin-top: 6px;">
+      このとき、<strong>シンク出力の <code>COM</code> とサービス電源の <code>+24V / 0V</code> の極性を取り違えて結線</strong>すると、リレーなどの負荷抵抗が一切挟まっていないため、<code>Y出力</code> がONした瞬間に電源が直接短絡します。その結果、自分の <code>Y出力</code> 内部のトランジスタが一発で焼損し、以降その端子（またはコモン単位）が使えなくなる事故が開発現場で多発します。バラ線で模擬配線を行う際は、通電前に必ずシンク/ソースタイプの違い、対応するコモン極性を確認してください。
+    </p>
+  </div>
+</div>
+
+    
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

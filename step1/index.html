@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 1: 物理接点(NC)と安全インターロック・自己保持回路 | PLC教材</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>PLC 物理配線 × 論理プログラム 連動シミュレーター</h1>
+    <div class="sub">【Step 1】NC（b接点）非常停止回路・断線フェイルセーフ と 2段構成の自己保持回路</div>
+  </div>
+  <div class="step-nav">
+    <span class="step-badge active">Step 1: 接点と自己保持</span>
+    <span class="step-badge">Step 2: シンク/ソース配線</span>
+    <span class="step-badge">Step 3: スキャンタイム</span>
+  </div>
+</header>
+
+<div class="main-grid">
+  <!-- 左ペイン：物理配線層 (SVG) -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>1. 物理層：スイッチ配線とPLC入力 (ハードウェア)</span>
+      <span class="muted-note">DC24V シンク入力</span>
+    </div>
+
+    <div class="controls-bar">
+      <span><strong>SW0 (非常停止・NC固定):</strong></span>
+      <button id="btnSw0Press" class="push-btn danger-btn">SW0 押す (非常停止)</button>
+      <button id="btnWireBreak" class="danger">断線故障: なし</button>
+    </div>
+
+    <div class="controls-bar">
+      <span><strong>SW1 (運転開始・NO固定):</strong></span>
+      <button id="btnSw1Press" class="push-btn">SW1 押す (運転開始)</button>
+      <span class="muted-note">※モーメンタリ押しボタン</span>
+    </div>
+
+    <!-- 物理配線 SVG -->
+    <svg id="hwSvg" viewBox="0 0 460 285">
+      <rect x="15" y="18" width="75" height="248" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="24" y="40" class="svg-text" font-weight="bold">DC24V電源</text>
+      <circle cx="75" cy="75" r="5" fill="#ef4444"/>
+      <text x="42" y="79" class="svg-text" fill="#fca5a5">+24V</text>
+      <circle cx="75" cy="235" r="5" fill="#3b82f6"/>
+      <text x="50" y="239" class="svg-text" fill="#93c5fd">0V</text>
+
+      <rect x="260" y="18" width="185" height="248" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="275" y="40" class="svg-text" fill="#38bdf8" font-weight="bold">PLC 入力ユニット</text>
+
+      <circle cx="275" cy="235" r="6" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <text x="288" y="239" class="svg-text" font-weight="bold">S/S (0V共通)</text>
+
+      <circle cx="275" cy="85" r="6" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <text x="288" y="89" class="svg-text" font-weight="bold">X0 (非常停止)</text>
+
+      <circle cx="275" cy="165" r="6" fill="#0f172a" stroke="#94a3b8" stroke-width="2"/>
+      <text x="288" y="169" class="svg-text" font-weight="bold">X1 (運転開始)</text>
+
+      <path class="wire v0" d="M 75 235 L 269 235"/>
+      <path class="wire v24" d="M 75 75 L 135 75 L 135 165 L 160 165"/>
+      <path class="wire v24" d="M 135 85 L 160 85"/>
+
+      <!-- SW0 (NC b接点) -->
+      <g id="sw0Group">
+        <rect x="155" y="55" width="60" height="52" rx="4" fill="#0f172a" stroke="#64748b" stroke-dasharray="3 2"/>
+        <text x="163" y="68" class="svg-label">SW0 (NC)</text>
+        <circle cx="165" cy="85" r="3" fill="#cbd5e1"/>
+        <circle cx="205" cy="85" r="3" fill="#cbd5e1"/>
+        <line id="sw0Blade" x1="165" y1="88" x2="207" y2="88" stroke="#f8fafc" stroke-width="3"/>
+      </g>
+
+      <path id="wireSw0Out1" class="wire" d="M 208 85 L 232 85"/>
+      <path id="wireSw0Out2" class="wire" d="M 246 85 L 269 85"/>
+      <g id="breakMark" style="display:none;">
+        <line x1="232" y1="85" x2="240" y2="73" stroke="#ef4444" stroke-width="2.5"/>
+        <text x="220" y="67" fill="#ef4444" font-size="11" font-weight="bold">断線!</text>
+      </g>
+
+      <!-- SW1 (NO a接点) -->
+      <g id="sw1Group">
+        <rect x="155" y="135" width="60" height="52" rx="4" fill="#0f172a" stroke="#64748b" stroke-dasharray="3 2"/>
+        <text x="163" y="148" class="svg-label">SW1 (NO)</text>
+        <circle cx="165" cy="165" r="3" fill="#cbd5e1"/>
+        <circle cx="205" cy="165" r="3" fill="#cbd5e1"/>
+        <line id="sw1Blade" x1="165" y1="165" x2="203" y2="152" stroke="#f8fafc" stroke-width="3"/>
+      </g>
+      <path id="wireSw1Out" class="wire" d="M 208 165 L 269 165"/>
+
+      <!-- PLC内部 LED & メモリ -->
+      <circle id="ledX0" cx="375" cy="85" r="8" fill="#334155"/>
+      <text x="390" y="89" class="svg-text">X0=<tspan id="memX0Text" font-weight="bold">1</tspan></text>
+
+      <circle id="ledX1" cx="375" cy="165" r="8" fill="#334155"/>
+      <text x="390" y="169" class="svg-text">X1=<tspan id="memX1Text" font-weight="bold">0</tspan></text>
+
+      <path id="inWireX0" class="wire" d="M 281 85 L 367 85"/>
+      <path id="inWireX1" class="wire" d="M 281 165 L 367 165"/>
+    </svg>
+  </div>
+
+  <!-- 右ペイン：論理層 (ラダー・ニモニック・ST) -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>2. 論理層：PLC プログラム (安全条件 Y0 ＋ 運転自己保持 Y1)</span>
+      <span id="systemStateBadge" class="status-badge badge-ok">Y0:通電正常 / Y1:停止中</span>
+    </div>
+
+    <!-- ラダー図 SVG (2段構成) -->
+    <svg id="ladderSvg" viewBox="0 0 460 195">
+      <line x1="25" y1="12" x2="25" y2="182" stroke="#94a3b8" stroke-width="4"/>
+      <line x1="435" y1="12" x2="435" y2="182" stroke="#94a3b8" stroke-width="4"/>
+
+      <!-- 1段目：X0(a接点) -> Y0(通電中) -->
+      <line id="lad_r1_L1" class="ladder-line" x1="25" y1="40" x2="75" y2="40"/>
+      <text x="72" y="23" class="svg-text">X0 (NC入力)</text>
+      <line x1="75" y1="30" x2="75" y2="50" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line x1="95" y1="30" x2="95" y2="50" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line id="lad_r1_X0_bar" class="ladder-line" x1="75" y1="40" x2="95" y2="40" style="opacity:0"/>
+
+      <line id="lad_r1_L2" class="ladder-line" x1="95" y1="40" x2="345" y2="40"/>
+      <text x="332" y="23" class="svg-text">Y0 (通電中)</text>
+      <path d="M 350 30 Q 340 40 350 50" stroke="#cbd5e1" stroke-width="2.5" fill="none"/>
+      <path d="M 380 30 Q 390 40 380 50" stroke="#cbd5e1" stroke-width="2.5" fill="none"/>
+      <circle id="lad_Y0_glow" cx="365" cy="40" r="10" fill="#22c55e" style="opacity:0"/>
+      <line id="lad_r1_L3" class="ladder-line" x1="385" y1="40" x2="435" y2="40"/>
+
+      <!-- 2段目：Y0(a接点) -> [ X1(開始) // Y1(保持) ] -> Y1 -->
+      <line id="lad_r2_L1" class="ladder-line" x1="25" y1="100" x2="75" y2="100"/>
+      <text x="72" y="83" class="svg-text">Y0 (安全条件)</text>
+      <line x1="75" y1="90" x2="75" y2="110" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line x1="95" y1="90" x2="95" y2="110" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line id="lad_r2_Y0_bar" class="ladder-line" x1="75" y1="100" x2="95" y2="100" style="opacity:0"/>
+
+      <line id="lad_r2_L2" class="ladder-line" x1="95" y1="100" x2="145" y2="100"/>
+
+      <line id="lad_r2_X1_in" class="ladder-line" x1="145" y1="100" x2="185" y2="100"/>
+      <text x="182" y="83" class="svg-text">X1 (開始)</text>
+      <line x1="185" y1="90" x2="185" y2="110" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line x1="205" y1="90" x2="205" y2="110" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line id="lad_r2_X1_bar" class="ladder-line" x1="185" y1="100" x2="205" y2="100" style="opacity:0"/>
+      <line id="lad_r2_X1_out" class="ladder-line" x1="205" y1="100" x2="245" y2="100"/>
+
+      <path id="lad_r2_Y1_in" class="ladder-line" d="M 145 100 L 145 158 L 185 158"/>
+      <text x="182" y="141" class="svg-text">Y1 (保持)</text>
+      <line x1="185" y1="148" x2="185" y2="168" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line x1="205" y1="148" x2="205" y2="168" stroke="#cbd5e1" stroke-width="2.5"/>
+      <line id="lad_r2_Y1_bar" class="ladder-line" x1="185" y1="158" x2="205" y2="158" style="opacity:0"/>
+      <path id="lad_r2_Y1_out" class="ladder-line" d="M 205 158 L 245 158 L 245 100"/>
+
+      <line id="lad_r2_L3" class="ladder-line" x1="245" y1="100" x2="345" y2="100"/>
+      <text x="332" y="83" class="svg-text">Y1 (運転中)</text>
+      <path d="M 350 90 Q 340 100 350 110" stroke="#cbd5e1" stroke-width="2.5" fill="none"/>
+      <path d="M 380 90 Q 390 100 380 110" stroke="#cbd5e1" stroke-width="2.5" fill="none"/>
+      <circle id="lad_Y1_glow" cx="365" cy="100" r="10" fill="#38bdf8" style="opacity:0"/>
+      <line id="lad_r2_L4" class="ladder-line" x1="385" y1="100" x2="435" y2="100"/>
+    </svg>
+
+    <!-- ニモニック & ST言語 対比表示 -->
+    <div class="code-grid">
+      <div class="code-box">
+        <h4>ニモニック (Mnemonic)</h4>
+        <div id="mnem0" class="mnem-row"><span>0000  LD   X0</span><span id="mVal0">ON</span></div>
+        <div id="mnem1" class="mnem-row"><span>0001  OUT  Y0</span><span id="mVal1">ON</span></div>
+        <div id="mnem2" class="mnem-row"><span>0002  LD   Y0</span><span id="mVal2">ON</span></div>
+        <div id="mnem3" class="mnem-row"><span>0003  AND( X1</span><span id="mVal3">OFF</span></div>
+        <div id="mnem4" class="mnem-row"><span>0004  OR   Y1 )</span><span id="mVal4">OFF</span></div>
+        <div id="mnem5" class="mnem-row"><span>0005  OUT  Y1</span><span id="mVal5">OFF</span></div>
+      </div>
+      <div class="code-box">
+        <h4>ST言語 (Structured Text)</h4>
+        <div><span style="color:#94a3b8;">(* 1. 非常停止・断線監視 *)</span></div>
+        <div>Y0 := X0;</div>
+        <div style="margin-top:4px;"><span style="color:#94a3b8;">(* 2. 運転自己保持回路 *)</span></div>
+        <div>Y1 := Y0 <span style="color:#38bdf8;">AND</span> (X1 <span style="color:#38bdf8;">OR</span> Y1);</div>
+        <div style="margin-top:8px; font-size:0.78rem; border-top:1px solid #1e2533; padding-top:4px;">
+          X0:<span id="stX0" class="st-val">TRUE</span> |
+          X1:<span id="stX1" class="st-val">FALSE</span><br>
+          Y0:<span id="stY0" class="st-val">TRUE</span> |
+          Y1:<span id="stY1" class="st-val">FALSE</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 下部：解説コラムパネル -->
+<div class="guide-panel">
+  <div class="panel-title">
+    <span>現場の設計鉄則：なぜ非常停止(NC)を Y0 で受けてから、Y1 の自己保持条件に入れるのか？</span>
+  </div>
+  <div class="guide-grid">
+    <div class="guide-card">
+      <strong>1. 物理接点とソフト接点は「別物」</strong>
+      <p>PLCの入力回路に24Vの電流が流れてLEDが点灯すると、内部メモリ <code>X0</code> は <strong>1 (ON)</strong> になります。ラダーの <code>LD X0</code>（a接点）は「X0が1のときに導通する」という命令に過ぎません。</p>
+    </div>
+    <div class="guide-card">
+      <strong>2. 断線時のフェイルセーフ（安全側への動作）</strong>
+      <p>SW0を<strong>物理NC（b接点）</strong>にしておくと、普段から電流が流れ続け <code>X0=1</code> になります。もしケーブルが断線したり端子が外れたりすると電流が止まり <code>X0=0</code> になるため、ラダーの自己保持が自動的に解除され機械を安全に停止できます。</p>
+    </div>
+    <div class="guide-card">
+      <strong>3. 試してみよう（実験メニュー）</strong>
+      <p>①「SW1 押す」で <code>Y0</code> を自己保持させる → ②「断線故障」ボタンを押して安全に停止することを確認 → ③ SW0の物理構造を <code>NO</code> に変えて、同じプログラムだと意図通り動かなくなる現象を体験してください。</p>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
