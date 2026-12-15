@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLC 制御設計・実践学習ポータル | 物理配線 × 論理プログラム</title>
+<link rel="stylesheet" href="portal.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="badge-top">FA・組み込み制御エンジニア向け 実践教材</div>
+    <h1>PLC 制御設計 学習ポータル<br><span>〜物理配線（ハード）と論理プログラム（ソフト）の境界を繋ぐ〜</span></h1>
+    <p class="lead">
+      ラダー・ニモニック・ST言語の文法を知るだけでは、現場の設備は安全に動きません。<br>
+      「電流の閉ループ」「無通電＝安全側（フェイルセーフ）」「スキャンタイムの時間軸」という<br>
+      <strong>現場で必須の3つの物理感覚</strong>を、対話型シミュレーターと例題で体感する学習教材です。
+    </p>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- セクション1：基礎解説（Step 1〜3） -->
+  <section class="section-block">
+    <div class="section-header">
+      <h2>第1部：基礎解説シミュレーター（Step 1 〜 Step 3）</h2>
+      <p>ハードウェアの電気的挙動と、PLC内部の演算サイクルの本質を3段階で学びます。</p>
+    </div>
+
+    <div class="card-grid">
+      <!-- Step 1 -->
+      <article class="card ready">
+        <div class="card-meta">
+          <span class="tag tag-step">STEP 1</span>
+          <span class="status status-done">公開中</span>
+        </div>
+        <h3>物理接点（NO/NC）と自己保持回路</h3>
+        <p class="card-desc">
+          非常停止ボタンのNC（b接点）配線による常時監視と、断線時に安全側へ倒れるフェイルセーフ設計、2段構成の自己保持回路をラダー・ニモニック・STで比較します。
+        </p>
+        <ul class="key-points">
+          <li>物理NC接点と断線故障のシミュレーション</li>
+          <li>安全条件（Y0）と運転自己保持（Y1）の分離</li>
+        </ul>
+        <div class="card-footer">
+          <a href="step1/index.html" class="btn btn-primary">Step 1 を開く →</a>
+        </div>
+      </article>
+
+      <!-- Step 2 -->
+      <article class="card">
+        <div class="card-meta">
+          <span class="tag tag-step">STEP 2</span>
+          <span class="status status-done">公開中</span>
+        </div>
+        <h3>シンク / ソース配線と素子破損の罠</h3>
+        <p class="card-desc">
+          PLC入力ユニット内部の「双方向フォトカプラ」とS/S端子の極性、NPN/PNPセンサの電流の向き、そしてダイオード内蔵リレー逆接続による静かな焼損事故を解説します。
+        </p>
+        <ul class="key-points">
+          <li>シンク（NPN）/ソース（PNP）の電流ループ</li>
+          <li>接続ミスによるダイオード逆接続ショート実験</li>
+        </ul>
+        <div class="card-footer">
+          <a href="step2/index.html" class="btn btn-primary">Step 2 を開く →</a>
+        </div>
+      </article>
+
+      <!-- Step 3 -->
+      <article class="card">
+        <div class="card-meta">
+          <span class="tag tag-step">STEP 3</span>
+          <span class="status status-done">公開中</span>
+        </div>
+        <h3>スキャンタイムと信号取りこぼしの罠</h3>
+        <p class="card-desc">
+          汎用言語（イベント駆動）とは異なるPLC特有のサイクリック処理（入力→演算→出力）と、重たいループ処理等でスキャンが延びた際に起きる短パルス取りこぼしを波形で検証します。
+        </p>
+        <ul class="key-points">
+          <li>入力リフレッシュ〜演算〜出力更新の時間軸</li>
+          <li>スキャン遅延による短パルス未検出の再現</li>
+        </ul>
+        <div class="card-footer">
+          <a href="step3/index.html" class="btn btn-primary">Step 3 を開く →</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- セクション2：実践例題（ケーススタディ・接点選択式） -->
+  <section class="section-block">
+    <div class="section-header">
+      <h2>第2部：実践例題・ケーススタディ（急所接点の選択演習）</h2>
+      <p>概略ラダーの重要ポイント（a接点 / b接点）を自ら選択し、実際に操作して安全に動作するか検証します。</p>
+    </div>
+
+    <div class="card-grid" id="exerciseGrid">
+      <!-- 例題 1 -->
+      <article class="card">
+        <div class="card-meta">
+          <span class="tag tag-ex">例題 1（Step 1 対応）</span>
+          <span class="status status-done">公開中</span>
+        </div>
+        <h3>車の始動〜発進に学ぶ「安全優先とロック解除」</h3>
+        <p class="card-desc">
+          現代の車のプッシュスタート（ブレーキ踏込→起動→シフト・駐車ブレーキ解除→発進）を題材に、産業機械の懸架治具やモータブレーキにおける「無通電＝安全ロック」と解除順序を学びます。
+        </p>
+        <ul class="key-points">
+          <li>無励磁作動ブレーキ（無通電時は必ずロック）</li>
+          <li>手順を飛ばさないインターロック接点の選択</li>
+        </ul>
+        <div class="card-footer">
+          <a href="ex1/index.html" class="btn btn-primary">例題 1 に挑戦</a>
+        </div>
+      </article>
+
+      <!-- 例題 2 -->
+      <article class="card">
+        <div class="card-meta">
+          <span class="tag tag-ex">例題 2（Step 2 対応）</span>
+          <span class="status status-done">公開中</span>
+        </div>
+        <h3>海外製PNPセンサ混在ラインの入出力設計</h3>
+        <p class="card-desc">
+          既存のNPN（シンク）設備に海外製の安全ライトカーテンやPNPセンサを追加する際のコモン分離と、リレーインターフェースによる極性変換の設計演習です。
+        </p>
+        <ul class="key-points">
+          <li>NPN / PNP 混在時のコモン（S/S・COM）分割</li>
+          <li>有接点リレーを介した安全な信号受け渡し</li>
+        </ul>
+        <div class="card-footer">
+          <a href="ex2/index.html" class="btn btn-primary">例題 2 に挑戦</a>
+        </div>
+      </article>
+
+      <!-- 例題 3 -->
+      <article class="card">
+        <div class="card-meta">
+          <span class="tag tag-ex">例題 3（Step 3 対応）</span>
+          <span class="status status-done">公開中</span>
+        </div>
+        <h3>高速ワーク検出とダブルコイル・実行順序の罠</h3>
+        <p class="card-desc">
+          コンベア上を通過するワークのカウント漏れ対策と、プログラムの上から下へのスキャン順序に起因する「ダブルコイル」の不具合修正演習です。
+        </p>
+        <ul class="key-points">
+          <li>立ち上がりパルス検出とスキャンタイムの制約</li>
+          <li>ダブルコイルによる後勝ち上書きのデバッグ</li>
+        </ul>
+        <div class="card-footer">
+          <a href="ex3/index.html" class="btn btn-primary">例題 3 に挑戦</a>
+        </div>
+      </article>
+
+      <!-- 今後の拡張枠
+      <article class="card card-future">
+        <div class="card-meta">
+          <span class="tag tag-future">MORE / 拡張枠</span>
+        </div>
+        <h3>今後の追加例題（正逆転インターロック・タイマー制御など）</h3>
+        <p class="card-desc">
+          モータの正転・逆転同時ON防止（ハード・ソフト二重インターロック）や、オンディレイタイマーを用いた起動遅延制御など、順次追加予定です。
+        </p>
+      </article> -->
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>PLC 物理配線 × 論理プログラム 学習教材プロジェクト</span>
+    <a href="https://github.com" target="_blank" rel="noopener">GitHub Portfolio (yabusan2-dot)</a>
+  </div>
+</footer>
+
+</body>
+</html>
